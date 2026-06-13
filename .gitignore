@@ -1,0 +1,53 @@
+# Python
+
+**pycache**/
+*.py[cod]
+*$py.class
+
+# Virtual Environments
+
+venv/
+env/
+.venv/
+
+# IDE
+
+.vscode/
+.idea/
+
+# OS Files
+
+.DS_Store
+Thumbs.db
+
+# Selenium / Chrome Profile
+
+InstagramProfile/
+chrome-profile/
+
+# Instagram Export Files
+
+pending_follow_requests.html
+*.zip
+
+# Logs
+
+*.log
+
+# Python Build Files
+
+build/
+dist/
+*.egg-info/
+
+# Environment Variables
+
+.env
+
+# ChromeDriver (optional)
+
+# Uncomment if you don't want to upload ChromeDriver
+
+# chromedriver.exe
+
+# chromedriver-win64/
