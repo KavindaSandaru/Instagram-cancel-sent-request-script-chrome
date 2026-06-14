@@ -47,6 +47,7 @@ for table in tables:
                 if username:
                     usernames.append(username)
 
+# Remove duplicates while preserving order
 usernames = list(dict.fromkeys(usernames))
 
 print(f"Found {len(usernames)} usernames")
@@ -58,7 +59,7 @@ print(f"Found {len(usernames)} usernames")
 options = Options()
 options.binary_location = CHROME_BINARY
 
-# Saves Instagram login session
+# Reuse Instagram login session
 options.add_argument(f"--user-data-dir={PROFILE_PATH}")
 
 service = Service(CHROMEDRIVER)
@@ -68,7 +69,7 @@ driver = webdriver.Chrome(
     options=options
 )
 
-wait = WebDriverWait(driver, 10)
+wait = WebDriverWait(driver, 15)
 
 # ==========================================
 # LOGIN
@@ -87,67 +88,122 @@ input(
 
 success = 0
 failed = 0
+skipped = 0
 
 for index, username in enumerate(usernames, start=1):
 
-    print(f"\n[{index}/{len(usernames)}] {username}")
+    print(f"\n[{index}/{len(usernames)}] Processing: {username}")
 
     try:
 
-        driver.get(f"https://www.instagram.com/{username}/")
+        profile_url = f"https://www.instagram.com/{username}/"
 
+        driver.get(profile_url)
+
+        # Wait for page load
         time.sleep(3)
 
-        # Find Requested button
+        # ==========================================
+        # FIND REQUESTED BUTTON
+        # ==========================================
+
         requested_buttons = driver.find_elements(
             By.XPATH,
-            "//*[contains(text(),'Requested')]"
+            "//button[contains(., 'Requested')]"
         )
 
         if not requested_buttons:
-            print("No Requested button found")
+            print("No Requested button found. Skipping.")
+            skipped += 1
             continue
 
-        # Click Requested
+        requested_btn = requested_buttons[0]
+
+        # Scroll into view
         driver.execute_script(
-            "arguments[0].click();",
-            requested_buttons[0]
+            "arguments[0].scrollIntoView({block:'center'});",
+            requested_btn
         )
 
-        time.sleep(2)
+        time.sleep(1)
 
-        # Find Unfollow button in popup
-        unfollow_buttons = driver.find_elements(
+        # Click Requested button
+        driver.execute_script(
+            "arguments[0].click();",
+            requested_btn
+        )
+
+        print("Clicked Requested")
+
+        # ==========================================
+        # CLICK UNFOLLOW IN POPUP
+        # ==========================================
+
+        unfollow_btn = wait.until(
+            EC.element_to_be_clickable(
+                (By.XPATH, "//button[contains(., 'Unfollow')]")
+            )
+        )
+
+        driver.execute_script(
+            "arguments[0].click();",
+            unfollow_btn
+        )
+
+        print("Clicked Unfollow")
+
+        # ==========================================
+        # VERIFY REQUEST WAS CANCELLED
+        # ==========================================
+
+        time.sleep(3)
+
+        driver.refresh()
+
+        time.sleep(3)
+
+        follow_buttons = driver.find_elements(
             By.XPATH,
-            "//*[contains(text(),'Unfollow')]"
+            "//button[contains(., 'Follow')]"
         )
 
-        if not unfollow_buttons:
-            print("Unfollow button not found")
-            continue
-
-        # Click Unfollow
-        driver.execute_script(
-            "arguments[0].click();",
-            unfollow_buttons[0]
+        requested_buttons = driver.find_elements(
+            By.XPATH,
+            "//button[contains(., 'Requested')]"
         )
 
-        print("✓ Request cancelled")
+        if follow_buttons and not requested_buttons:
+            print("✓ Request successfully cancelled")
+            success += 1
+        else:
+            print("✗ Cancellation could not be verified")
+            failed += 1
 
-        success += 1
-
+        # Small delay to avoid rate limits
         time.sleep(2)
 
     except Exception as e:
 
         failed += 1
 
-        print("ERROR:", e)
+        print(f"ERROR: {e}")
+
+        try:
+            driver.save_screenshot(
+                f"error_{username}.png"
+            )
+        except:
+            pass
+
+# ==========================================
+# SUMMARY
+# ==========================================
 
 print("\n===================================")
-print(f"Completed")
-print(f"Success: {success}")
-print(f"Failed : {failed}")
+print("COMPLETED")
+print(f"Success : {success}")
+print(f"Failed  : {failed}")
+print(f"Skipped : {skipped}")
 print("===================================")
 
 input("\nPress ENTER to close browser...")
